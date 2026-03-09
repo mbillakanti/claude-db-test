@@ -1,0 +1,16 @@
+{
+  "name": "claude-db-test",
+  "version": "1.0.0",
+  "description": "A lightweight test application for testing Claude AI's database interaction capabilities. Features a Flask REST API backend with MySQL database and a plain HTML/JavaScript frontend.",
+  "main": "test-navigation.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "playwright": "^1.58.2"
+  }
+}

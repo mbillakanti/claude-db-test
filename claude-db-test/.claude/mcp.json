@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@executeautomation/playwright-mcp-server"
+      ],
+      "description": "Browser automation and E2E testing using Playwright"
+    },
+    "filesystem": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "/Users/mounika.billakanti/Documents/personal-workspace/claude-db-test"
+      ],
+      "description": "Enhanced file operations and batch file management"
+    }
+  }
+}

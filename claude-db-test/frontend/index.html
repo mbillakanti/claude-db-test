@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Products - Claude DB Test</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Product Management</h1>
+            <nav>
+                <a href="index.html" class="active">Products</a>
+                <a href="orders.html">Orders</a>
+            </nav>
+        </header>
+
+        <main>
+            <section class="form-section">
+                <h2>Add/Edit Product</h2>
+                <form id="productForm">
+                    <input type="hidden" id="productId">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="productName">Product Name *</label>
+                            <input type="text" id="productName" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="productPrice">Price *</label>
+                            <input type="number" id="productPrice" step="0.01" min="0" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="productStock">Stock</label>
+                            <input type="number" id="productStock" min="0" value="0">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="productDescription">Description</label>
+                        <textarea id="productDescription" rows="3"></textarea>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary" id="submitBtn">Add Product</button>
+                        <button type="button" class="btn btn-secondary" id="cancelBtn" style="display: none;">Cancel</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="table-section">
+                <div class="section-header">
+                    <h2>Products List</h2>
+                    <button class="btn btn-secondary" id="refreshBtn">Refresh</button>
+                </div>
+                <div id="loadingIndicator" class="loading">Loading products...</div>
+                <div id="errorMessage" class="error" style="display: none;"></div>
+                <div class="table-container">
+                    <table id="productsTable">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Description</th>
+                                <th>Price</th>
+                                <th>Stock</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="productsTableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script type="module">
+        import {
+            getProducts,
+            createProduct,
+            updateProduct,
+            deleteProduct
+        } from './api.js';
+
+        let editingProductId = null;
+
+        // Load products on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadProducts();
+        });
+
+        // Form submit handler
+        document.getElementById('productForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const productData = {
+                name: document.getElementById('productName').value,
+                description: document.getElementById('productDescription').value,
+                price: parseFloat(document.getElementById('productPrice').value),
+                stock: parseInt(document.getElementById('productStock').value)
+            };
+
+            try {
+                if (editingProductId) {
+                    await updateProduct(editingProductId, productData);
+                    showMessage('Product updated successfully', 'success');
+                    cancelEdit();
+                } else {
+                    await createProduct(productData);
+                    showMessage('Product added successfully', 'success');
+                }
+
+                document.getElementById('productForm').reset();
+                loadProducts();
+            } catch (error) {
+                showMessage(`Error: ${error.message}`, 'error');
+            }
+        });
+
+        // Cancel button handler
+        document.getElementById('cancelBtn').addEventListener('click', cancelEdit);
+
+        // Refresh button handler
+        document.getElementById('refreshBtn').addEventListener('click', loadProducts);
+
+        async function loadProducts() {
+            const loadingIndicator = document.getElementById('loadingIndicator');
+            const errorMessage = document.getElementById('errorMessage');
+            const tableBody = document.getElementById('productsTableBody');
+
+            loadingIndicator.style.display = 'block';
+            errorMessage.style.display = 'none';
+
+            try {
+                const products = await getProducts();
+                tableBody.innerHTML = '';
+
+                if (products.length === 0) {
+                    tableBody.innerHTML = '<tr><td colspan="6" style="text-align: center;">No products found</td></tr>';
+                } else {
+                    products.forEach(product => {
+                        const row = createProductRow(product);
+                        tableBody.appendChild(row);
+                    });
+                }
+            } catch (error) {
+                errorMessage.textContent = `Error loading products: ${error.message}`;
+                errorMessage.style.display = 'block';
+            } finally {
+                loadingIndicator.style.display = 'none';
+            }
+        }
+
+        function createProductRow(product) {
+            const row = document.createElement('tr');
+
+            const stockClass = product.stock < 10 ? 'low-stock' : '';
+
+            row.innerHTML = `
+                <td>${product.id}</td>
+                <td>${product.name}</td>
+                <td>${product.description || '-'}</td>
+                <td>$${product.price.toFixed(2)}</td>
+                <td class="${stockClass}">${product.stock}</td>
+                <td>
+                    <button class="btn-action btn-edit" onclick="editProduct(${product.id})">Edit</button>
+                    <button class="btn-action btn-delete" onclick="deleteProductConfirm(${product.id})">Delete</button>
+                </td>
+            `;
+
+            return row;
+        }
+
+        window.editProduct = async (id) => {
+            try {
+                const products = await getProducts();
+                const product = products.find(p => p.id === id);
+
+                if (product) {
+                    editingProductId = id;
+                    document.getElementById('productId').value = id;
+                    document.getElementById('productName').value = product.name;
+                    document.getElementById('productDescription').value = product.description || '';
+                    document.getElementById('productPrice').value = product.price;
+                    document.getElementById('productStock').value = product.stock;
+
+                    document.getElementById('submitBtn').textContent = 'Update Product';
+                    document.getElementById('cancelBtn').style.display = 'inline-block';
+
+                    document.getElementById('productForm').scrollIntoView({ behavior: 'smooth' });
+                }
+            } catch (error) {
+                showMessage(`Error: ${error.message}`, 'error');
+            }
+        };
+
+        function cancelEdit() {
+            editingProductId = null;
+            document.getElementById('productForm').reset();
+            document.getElementById('submitBtn').textContent = 'Add Product';
+            document.getElementById('cancelBtn').style.display = 'none';
+        }
+
+        window.deleteProductConfirm = async (id) => {
+            if (confirm('Are you sure you want to delete this product?')) {
+                try {
+                    await deleteProduct(id);
+                    showMessage('Product deleted successfully', 'success');
+                    loadProducts();
+                } catch (error) {
+                    showMessage(`Error: ${error.message}`, 'error');
+                }
+            }
+        };
+
+        function showMessage(message, type) {
+            const errorMessage = document.getElementById('errorMessage');
+            errorMessage.textContent = message;
+            errorMessage.className = type === 'success' ? 'success' : 'error';
+            errorMessage.style.display = 'block';
+
+            setTimeout(() => {
+                errorMessage.style.display = 'none';
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
